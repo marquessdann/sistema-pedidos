@@ -27,7 +27,7 @@ async function loadDoc(req: FastifyRequest, kind: Kind, id: string) {
     req.user!.role === 'ADMIN'
       ? {}
       : req.user!.role === 'MANAGER'
-        ? { salesRepId: { in: req.manager?.perms.canViewSales ? req.manager.repIds : [] } }
+        ? { salesRepId: { in: [...(req.manager?.perms.canViewSales ? req.manager.repIds : []), ...(req.rep ? [req.rep.id] : [])] } }
         : docScopeForRep(req.rep!);
   const include = {
     client: true,

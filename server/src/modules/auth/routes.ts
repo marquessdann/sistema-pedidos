@@ -77,7 +77,7 @@ export async function authRoutes(app: FastifyInstance) {
       const { csrfToken } = await createSession(req, reply, user.id);
       await audit(prisma, { userId: user.id, ip: req.ip }, 'LOGIN', 'user', user.id);
       req.user = { id: user.id, username: user.username, name: user.name, role: user.role, mustChangePassword: user.mustChangePassword };
-      req.rep = user.salesRep;
+      req.rep = user.salesRep && !user.salesRep.deletedAt ? user.salesRep : null;
       if (user.role === 'MANAGER') {
         const m = await prisma.managerProfile.findUnique({ where: { userId: user.id }, include: { reps: true } });
         if (!m) throw new AppError(403, 'Perfil de gestor não configurado. Procure o administrador.', 'NO_MANAGER_PROFILE');

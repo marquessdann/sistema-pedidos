@@ -147,3 +147,32 @@ describe('Ciclo do pedido com chavinhas', () => {
     expect((await a.post(`/api/admin/orders/${order.id}/progress`, { step: 'APPROVED', on: true })).status).toBe(422);
   });
 });
+
+describe('Gestor que também vende', () => {
+  it('Vinicius com cadastro de vendedor faz pedido como o Victor; sem cadastro, não', async () => {
+    const victorRep = await prisma.salesRep.findUniqueOrThrow({ where: { id: fx.victorRepId } });
+    const u = await prisma.user.create({
+      data: {
+        username: 'vinicius',
+        name: 'Vinicius',
+        role: 'MANAGER',
+        passwordHash: await hashPassword('123456'),
+        managerProfile: { create: { canViewSales: true, reps: { create: [{ salesRepId: fx.victorRepId }] } } },
+      },
+    });
+    const m = new Agent(app);
+    expect((await m.login('vinicius', '123456')).status).toBe(200);
+    expect((await m.get('/api/seller/catalog')).status).toBe(403);
+
+    const rep = await prisma.salesRep.create({ data: { userId: u.id, fullName: 'Vinicius', maxDiscountBps: victorRep.maxDiscountBps } });
+    const mine = await prisma.client.update({ where: { id: fx.clientVictor }, data: { salesRepId: rep.id } });
+    const me = await m.get('/api/auth/me');
+    expect(me.body.rep.fullName).toBe('Vinicius');
+    expect((await m.get('/api/seller/catalog')).status).toBe(200);
+    const r = await m.post('/api/seller/orders', { idempotencyKey: key(), action: 'CONFIRM', clientId: mine.id, items: [{ productId: fx.p1, quantity: 1 }] });
+    expect(r.status).toBe(201);
+    expect((await m.get(`/api/documents/orders/${r.body.order.id}`)).status).toBe(200);
+    // continua com o painel de gestor
+    expect((await m.get('/api/manager/orders')).status).toBe(200);
+  });
+});

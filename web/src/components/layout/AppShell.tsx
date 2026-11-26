@@ -18,6 +18,7 @@ import {
   Route,
   ScrollText,
   Settings,
+  ShoppingCart,
   ShieldCheck,
   Tags,
   UserCheck,
@@ -55,7 +56,8 @@ export function AppShell() {
   const loc = useLocation();
   const [open, setOpen] = useState(false);
   const { isManager, can } = useRole();
-  const isSeller = me?.user.role === 'SELLER';
+  // gestor que também vende usa as mesmas telas do vendedor em /vendedor
+  const isSeller = me?.user.role === 'SELLER' || (isManager && !!me?.rep && loc.pathname.startsWith('/vendedor'));
   const offline = useOffline();
   const confirm = useConfirm();
   // painel de gestão (administrador total ou gestor)
@@ -76,8 +78,19 @@ export function AppShell() {
     refetchInterval: 60_000,
   });
 
-  const items: NavItem[] = isManager
+  const sellerItems: NavItem[] = [
+    { to: '/vendedor', label: 'Início', icon: <Home />, end: true },
+    { to: '/vendedor/pedidos', label: 'Meus pedidos', short: 'Pedidos', icon: <ClipboardList /> },
+    { to: '/vendedor/processo', label: 'Processo do pedido', short: 'Andamento', icon: <Route /> },
+    { to: '/vendedor/orcamentos', label: 'Orçamentos', icon: <FileText /> },
+    { to: '/vendedor/catalogo', label: 'Catálogo', icon: <Boxes /> },
+    { to: '/vendedor/sincronizar', label: 'Enviar pedidos', short: 'Enviar', icon: <RefreshCw />, badge: offline.pending },
+  ];
+  const items: NavItem[] = isSeller
+    ? [...sellerItems, ...(isManager ? [{ to: '/admin', label: 'Voltar para a gestão', short: 'Gestão', icon: <LayoutDashboard />, end: true }] : [])]
+    : isManager
     ? ([
+        me?.rep && { to: '/vendedor', label: 'Vender (pedidos e orçamentos)', short: 'Vender', icon: <ShoppingCart /> },
         can('canViewSales') && { to: '/admin', label: 'Painel', short: 'Painel', icon: <LayoutDashboard />, end: true },
         can('canViewSales') && { to: '/admin/pedidos', label: 'Vendas', icon: <ClipboardList /> },
         can('canReleaseClients') && { to: '/admin/pendencias', label: 'Pendência cadastral', short: 'Pendências', icon: <UserCheck />, badge: pendingClients.data?.total },
@@ -104,14 +117,7 @@ export function AppShell() {
         { to: '/admin/auditoria', label: 'Auditoria', icon: <ScrollText /> },
         { to: '/admin/configuracoes', label: 'Configurações', icon: <Settings /> },
       ]
-    : [
-        { to: '/vendedor', label: 'Início', icon: <Home />, end: true },
-        { to: '/vendedor/pedidos', label: 'Meus pedidos', short: 'Pedidos', icon: <ClipboardList /> },
-        { to: '/vendedor/processo', label: 'Processo do pedido', short: 'Andamento', icon: <Route /> },
-        { to: '/vendedor/orcamentos', label: 'Orçamentos', icon: <FileText /> },
-        { to: '/vendedor/catalogo', label: 'Catálogo', icon: <Boxes /> },
-        { to: '/vendedor/sincronizar', label: 'Enviar pedidos', short: 'Enviar', icon: <RefreshCw />, badge: offline.pending },
-      ];
+    : sellerItems;
 
   const sidebar = (
     <div className="flex h-full flex-col bg-navy-900 text-navy-100">
@@ -122,7 +128,7 @@ export function AppShell() {
         </button>
       </div>
       <div className="mx-5 mb-3 h-px bg-gradient-to-r from-gold-500/60 to-transparent" />
-      <p className="px-5 pb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-navy-300">{isManager ? 'Gestão' : isAdmin ? 'Administração' : 'Representante'}</p>
+      <p className="px-5 pb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-navy-300">{isSeller ? 'Representante' : isManager ? 'Gestão' : isAdmin ? 'Administração' : 'Representante'}</p>
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-4">
         {items.map((it) => (
           <NavLink
@@ -178,7 +184,9 @@ export function AppShell() {
 
   // telas de montagem de pedido/orçamento ocupam a tela inteira no celular (têm barra própria)
   const fullscreenFlow = /\/(novo-pedido|novo-orcamento|editar)(\/|$)/.test(loc.pathname);
-  const bottom = isManager
+  const bottom = isSeller
+    ? ['/vendedor', '/vendedor/pedidos', '/vendedor/processo', '/vendedor/orcamentos']
+    : isManager
     ? items.slice(0, 4).map((i) => i.to)
     : isAdmin
       ? ['/admin', '/admin/pedidos', '/admin/pendencias', '/admin/clientes']
@@ -204,7 +212,7 @@ export function AppShell() {
         <div className="flex items-center gap-3">
           <div className="text-right leading-tight">
             <p className="max-w-40 truncate text-sm font-medium text-navy-900">{me?.rep?.fullName ?? me?.user.name}</p>
-            <p className="text-xs text-muted">{isManager ? 'Gestor' : isAdmin ? 'Administrador' : me?.rep?.title}</p>
+            <p className="text-xs text-muted">{isSeller ? me?.rep?.title : isManager ? 'Gestor' : isAdmin ? 'Administrador' : me?.rep?.title}</p>
           </div>
           <div className="flex size-9 items-center justify-center rounded-full bg-navy-900 text-sm font-semibold text-gold-300">
             {(me?.user.name ?? '?')

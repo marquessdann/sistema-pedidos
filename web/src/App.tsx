@@ -40,13 +40,15 @@ const LogisticsOrder = lazy(() => import('./pages/logistics/Logistics').then((m)
 
 const homeOf = (role: string) => (role === 'SELLER' ? '/vendedor' : role === 'LOGISTICS' ? '/logistica' : '/admin');
 
-function RequireRole({ role, children }: { role?: ('ADMIN' | 'MANAGER' | 'SELLER' | 'LOGISTICS')[]; children: ReactNode }) {
+/** needRep: área do vendedor — o gestor só entra se também tiver cadastro de vendedor. */
+function RequireRole({ role, needRep, children }: { role?: ('ADMIN' | 'MANAGER' | 'SELLER' | 'LOGISTICS')[]; needRep?: boolean; children: ReactNode }) {
   const { me, loading } = useAuth();
   const loc = useLocation();
   if (loading) return <Loading />;
   if (!me) return <Navigate to="/login" state={{ from: loc.pathname }} replace />;
   if (me.user.mustChangePassword) return <Navigate to="/trocar-senha" replace />;
   if (role && !role.includes(me.user.role)) return <Navigate to={homeOf(me.user.role)} replace />;
+  if (needRep && !me.rep) return <Navigate to={homeOf(me.user.role)} replace />;
   return <>{children}</>;
 }
 
@@ -129,7 +131,7 @@ export function App() {
         <Route
           path="/vendedor"
           element={
-            <RequireRole role={['SELLER']}>
+            <RequireRole role={['SELLER', 'MANAGER']} needRep>
               <AppShell />
             </RequireRole>
           }

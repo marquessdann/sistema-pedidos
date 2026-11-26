@@ -127,7 +127,8 @@ export async function loadSession(req: FastifyRequest, reply?: FastifyReply) {
     };
   }
   req.user = { id: u.id, username: u.username, name: u.name, role: u.role, mustChangePassword: u.mustChangePassword };
-  req.rep = u.salesRep;
+  // gestor que também vende (ex.: Vinicius) tem um cadastro de vendedor ligado ao mesmo usuário
+  req.rep = u.salesRep && !u.salesRep.deletedAt ? u.salesRep : null;
   req.sessionId = session.id;
   req.csrfToken = session.csrfToken;
   // renova o último acesso no máximo a cada 5 minutos; sessão de vendedor é deslizante (renova a validade a cada uso)
@@ -166,7 +167,8 @@ export async function requireAdmin(req: FastifyRequest) {
 
 export async function requireSeller(req: FastifyRequest) {
   await requireAuth(req);
-  if (req.user!.role !== 'SELLER' || !req.rep) throw forbidden('Acesso restrito aos representantes comerciais.');
+  const sells = req.user!.role === 'SELLER' || req.user!.role === 'MANAGER';
+  if (!sells || !req.rep) throw forbidden('Acesso restrito aos representantes comerciais.');
 }
 
 export async function requireManager(req: FastifyRequest) {

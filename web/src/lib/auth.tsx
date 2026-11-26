@@ -14,7 +14,7 @@ function readCachedMe(): Me | null {
 }
 function writeCachedMe(m: Me | null) {
   try {
-    if (m && m.user.role === 'SELLER' && !m.user.mustChangePassword) localStorage.setItem(ME_KEY, JSON.stringify(m));
+    if (m && m.rep && !m.user.mustChangePassword) localStorage.setItem(ME_KEY, JSON.stringify(m));
     else localStorage.removeItem(ME_KEY);
   } catch {
     /* ignore */
@@ -67,7 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const setMe = useCallback((m: Me | null) => {
     setCsrf(m?.csrfToken);
     setApiScope(m?.user.role === 'MANAGER' ? 'manager' : 'admin');
-    setOfflineUser(m?.user.role === 'SELLER' ? m.user.id : null);
+    setOfflineUser(m?.rep ? m.user.id : null);
     writeCachedMe(m);
     setMeState(m);
   }, []);
@@ -80,7 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // sem internet: o vendedor continua trabalhando com os dados guardados no aparelho
       if (cached && e instanceof ApiError && e.status === 0) {
         setCsrf(cached.csrfToken);
-        setApiScope('admin');
+        setApiScope(cached.user.role === 'MANAGER' ? 'manager' : 'admin');
         setOfflineUser(cached.user.id);
         setMeState(cached);
       } else setMe(null);
