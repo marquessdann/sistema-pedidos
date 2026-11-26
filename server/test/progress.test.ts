@@ -176,6 +176,14 @@ describe('Gestor que também vende', () => {
     const r = await m.post('/api/seller/orders', { idempotencyKey: key(), action: 'CONFIRM', clientId: mine.id, items: [{ productId: fx.p1, quantity: 1 }] });
     expect(r.status).toBe(201);
     expect((await m.get(`/api/documents/orders/${r.body.order.id}`)).status).toBe(200);
+    // Pix "pague agora": só aceita código válido e aparece no /me
+    const a = await loginAdmin(app);
+    const repRow = await prisma.salesRep.findUniqueOrThrow({ where: { userId: u.id } });
+    const base = { fullName: 'Vinicius', maxDiscountBps: 500 };
+    expect((await a.put(`/api/admin/reps/${repRow.id}`, { ...base, pixPayload: 'pix errado' })).status).toBe(400);
+    const PIX = '00020126470014BR.GOV.BCB.PIX0125contato@dellastore.com.br5204000053039865802BR5925DELLA COMERCIO E DISTRIBU6008CURITIBA62260522669kNEwaJje85WH8Srro37630414C5';
+    expect((await a.put(`/api/admin/reps/${repRow.id}`, { ...base, canSellToAllClients: true, pixPayload: PIX })).status).toBe(200);
+    expect((await m.get('/api/auth/me')).body.rep.pixPayload).toBe(PIX);
     // continua com o painel de gestor
     expect((await m.get('/api/manager/orders')).status).toBe(200);
   });

@@ -183,6 +183,8 @@ model SalesRep {
   canQuickRegisterClients Boolean @default(false)
   /// Vende para toda a carteira de clientes (não só os seus) — ex.: Vinicius, dono.
   canSellToAllClients     Boolean @default(false)
+  /// Pix "copia e cola" mostrado ao confirmar o pedido ("Pague agora via Pix"); vazio = não mostra.
+  pixPayload              String?
   notes               String?
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt

@@ -35,6 +35,7 @@ export interface Me {
     canViewFinanceContact: boolean;
     canQuickRegisterClients?: boolean;
     canSellToAllClients?: boolean;
+    pixPayload?: string | null;
     phone: string | null;
     contactPhone: string | null;
   };

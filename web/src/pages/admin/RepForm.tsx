@@ -24,6 +24,7 @@ const EMPTY = {
   canViewFinanceContact: false,
   canQuickRegisterClients: false,
   canSellToAllClients: false,
+  pixPayload: '',
   notes: '',
 };
 
@@ -60,6 +61,7 @@ export default function RepForm() {
       canViewFinanceContact: r.canViewFinanceContact,
       canQuickRegisterClients: !!r.canQuickRegisterClients,
       canSellToAllClients: !!r.canSellToAllClients,
+      pixPayload: r.pixPayload ?? '',
       notes: r.notes ?? '',
     });
   }, [existing.data]);
@@ -164,6 +166,12 @@ export default function RepForm() {
                 <PercentInput value={f.commissionBps} onChange={(v) => set('commissionBps', v)} />
               </Field>
             </div>
+          </Card>
+          <Card>
+            <CardTitle>Pague agora via Pix</CardTitle>
+            <Field label="Pix copia e cola" hint="Se preenchido, ao confirmar o pedido aparece o QR Code do Pix já com o valor do pedido. Deixe vazio para não mostrar.">
+              <Textarea rows={3} value={f.pixPayload} onChange={(e) => set('pixPayload', e.target.value)} placeholder="00020126…" className="font-mono text-xs" />
+            </Field>
           </Card>
           <Card>
             <CardTitle>Observações</CardTitle>

@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { isValidPixPayload } from '@della/shared';
 import { prisma } from '../../db';
 import { actor, destroyUserSessions } from '../../lib/auth';
 import { audit, diff } from '../../lib/audit';
@@ -30,6 +31,12 @@ const repBase = z.object({
   canViewFinanceContact: z.boolean().default(false),
   canQuickRegisterClients: z.boolean().default(false),
   canSellToAllClients: z.boolean().default(false),
+  pixPayload: z
+    .string()
+    .trim()
+    .nullish()
+    .transform((v) => (v ? v : null))
+    .refine((v) => v === null || isValidPixPayload(v), 'Código Pix inválido. Cole o "Pix copia e cola" completo gerado pelo banco.'),
   notes: optText(2000),
 });
 

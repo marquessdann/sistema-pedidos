@@ -2,13 +2,15 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { CheckCircle2, Copy, History, Pencil, Trash2 } from 'lucide-react';
+import { CheckCircle2, Copy, History, Pencil, QrCode, Trash2 } from 'lucide-react';
 import { ORDER_STATUS_LABELS, formatCnpj, formatDateBR, formatDateTimeBR } from '@della/shared';
 import { api, errorMessage, newKey } from '../../lib/api';
 import { AUDIT_LABELS } from '../../lib/labels';
 import { Alert, Button, Card, CardTitle, ErrorState, KeyValue, LinkButton, Loading, Modal, PageHeader, useConfirm } from '../../components/ui';
 import { ApprovalBadge, OrderProgressSwitches, OrderStatusBadge, OrderTimeline, PdfActions, StatusHistoryList } from '../../components/common';
 import { ItemsTable, TotalsCard } from '../../components/docs';
+import { PixPaymentModal } from '../../components/PixPayment';
+import { useAuth } from '../../lib/auth';
 
 export default function SellerOrderView() {
   const { id } = useParams();
@@ -17,6 +19,9 @@ export default function SellerOrderView() {
   const qc = useQueryClient();
   const confirm = useConfirm();
   const [histOpen, setHistOpen] = useState(false);
+  const { me } = useAuth();
+  // "Pague agora via Pix" (só para quem tem o Pix configurado, ex.: Vinicius): abre sozinho logo após confirmar
+  const [pixOpen, setPixOpen] = useState(() => !!params.get('novo'));
   const q = useQuery({ queryKey: ['seller-order', id], queryFn: () => api<any>(`/seller/orders/${id}`), staleTime: 0, refetchOnMount: 'always' });
   const hist = useQuery({ queryKey: ['seller-order-hist', id], queryFn: () => api<any>(`/seller/orders/${id}/history`), enabled: histOpen });
   const dup = useMutation({
@@ -37,8 +42,11 @@ export default function SellerOrderView() {
   if (q.isError) return <ErrorState error={q.error} />;
   const o = q.data;
   const isDraft = o.status === 'DRAFT';
+  const pixPayload = me?.rep?.pixPayload;
+  const canPix = !!pixPayload && !o.readOnly && !isDraft && !['CANCELLED', 'REJECTED', 'PENDING_APPROVAL'].includes(o.status) && o.totalCents > 0;
   return (
     <>
+      {canPix && <PixPaymentModal open={pixOpen} onClose={() => setPixOpen(false)} payload={pixPayload} cents={o.totalCents} label={`Pedido ${o.number}`} />}
       <PageHeader
         back="/vendedor/pedidos"
         title={<span className="flex flex-wrap items-center gap-3">{o.number ? `Pedido ${o.number}` : 'Rascunho de pedido'} <OrderStatusBadge status={o.status} /> <ApprovalBadge status={o.discountApprovalStatus} /></span>}
@@ -46,6 +54,7 @@ export default function SellerOrderView() {
         actions={
           !o.readOnly && (
             <>
+              {canPix && <Button icon={<QrCode className="size-4" />} onClick={() => setPixOpen(true)}>Pagar via Pix</Button>}
               <Button variant="secondary" icon={<History className="size-4" />} onClick={() => setHistOpen(true)}>Histórico</Button>
               {isDraft ? (
                 <>

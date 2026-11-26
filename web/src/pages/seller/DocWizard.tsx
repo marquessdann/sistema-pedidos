@@ -28,6 +28,7 @@ import { queueDoc, removeOutbox, workingOffline } from '../../lib/offline';
 import { clearSession, useDebounced, useSessionState } from '../../lib/hooks';
 import { Alert, Button, Card, CardTitle, EmptyState, Field, Input, Loading, Modal, MoneyInput, PercentInput, Select, Textarea, cx, useConfirm } from '../../components/ui';
 import { ProductThumb } from '../../components/common';
+import { PixPaymentModal } from '../../components/PixPayment';
 
 type Mode = 'order' | 'quote';
 type SaleUnit = 'UN' | 'CX';
@@ -126,6 +127,8 @@ export default function DocWizard({ mode }: { mode: Mode }) {
   const storeKey = `della:wizard3:${mode}:${editId ?? clientParam}`;
   const [s, setS] = useSessionState<WizardState>(storeKey, blank(clientParam));
   const [busy, setBusy] = useState<null | string>(null);
+  // pedido confirmado sem internet + Pix configurado (Vinicius): mostra o QR antes de ir para "Enviar pedidos"
+  const [offlinePix, setOfflinePix] = useState<null | { cents: number; label: string }>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const isQuote = mode === 'quote';
   const docLabel = isQuote ? 'orçamento' : 'pedido';
@@ -322,6 +325,11 @@ export default function DocWizard({ mode }: { mode: Mode }) {
     const what = isQuote ? 'Orçamento salvo' : action === 'DRAFT' ? 'Rascunho salvo' : 'Pedido salvo';
     toast.success(`${what} no celular. Será enviado sozinho quando a internet voltar.`, { duration: 6000 });
     clearSession(storeKey);
+    const total = calc.result?.totalCents ?? 0;
+    if (!isQuote && action === 'CONFIRM' && me?.rep?.pixPayload && total > 0) {
+      setOfflinePix({ cents: total, label: c?.tradeName ?? c?.legalName ?? 'Pedido' });
+      return;
+    }
     nav('/vendedor/sincronizar', { replace: true });
   };
   const offlineFailure = (e: unknown) => e instanceof ApiError && e.status === 0;
@@ -408,6 +416,18 @@ export default function DocWizard({ mode }: { mode: Mode }) {
       nav('/vendedor');
     }
   };
+
+  if (offlinePix) {
+    return (
+      <PixPaymentModal
+        open
+        payload={me?.rep?.pixPayload}
+        cents={offlinePix.cents}
+        label={`Pedido de ${offlinePix.label} (guardado no celular)`}
+        onClose={() => nav('/vendedor/sincronizar', { replace: true })}
+      />
+    );
+  }
 
   return (
     <div className="pb-40 lg:pb-28">
