@@ -6,12 +6,13 @@ import { actor } from '../../lib/auth';
 import { audit, diff } from '../../lib/audit';
 import { conflict, notFound, unprocessable } from '../../lib/errors';
 import { pendingClients, reviewClient } from '../commercial/clientReview';
-import { cepOpt, cnpjSchema, emailOpt, optText, pageArgs, paged, paginationSchema, phoneOpt, reqText } from '../../lib/validation';
+import { cepOpt, cnpjOpt, emailOpt, optText, pageArgs, paged, paginationSchema, phoneOpt, reqText } from '../../lib/validation';
 
 export const clientSchema = z.object({
   legalName: reqText(200),
   tradeName: optText(200),
-  cnpj: cnpjSchema,
+  // opcional para o administrador/gestor (cliente do cadastro rápido); o vendedor continua obrigado a informar
+  cnpj: cnpjOpt,
   stateRegistration: optText(30),
   responsibleName: optText(120),
   financeEmail: emailOpt,
@@ -45,7 +46,7 @@ export async function validateClient(data: z.infer<typeof clientSchema>, exclude
     const rep = await prisma.salesRep.findFirst({ where: { id: data.salesRepId, deletedAt: null } });
     if (!rep) throw unprocessable('Vendedor responsável inválido.');
   }
-  const dup = await prisma.client.findFirst({ where: { cnpj: data.cnpj, ...(excludeId ? { id: { not: excludeId } } : {}) } });
+  const dup = data.cnpj ? await prisma.client.findFirst({ where: { cnpj: data.cnpj, ...(excludeId ? { id: { not: excludeId } } : {}) } }) : null;
   if (dup) throw conflict(`Já existe um cliente com este CNPJ: ${dup.legalName}.`, 'DUPLICATE_CNPJ', { clientId: dup.id });
 }
 

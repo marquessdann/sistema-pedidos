@@ -34,7 +34,7 @@ export interface PdfData {
   client: {
     legalName: string;
     tradeName?: string | null;
-    cnpj: string;
+    cnpj: string | null;
     stateRegistration?: string | null;
     responsibleName?: string | null;
     commercialPhone?: string | null;
@@ -202,9 +202,9 @@ function draw(doc: PDFKit.PDFDocument, d: PdfData) {
   // ---------- Caixas cliente / documento ----------
   const boxW = (W - 12) / 2;
   const clientLines: [string, string | null | undefined][] = [
-    ['Razão social', d.client.legalName],
+    [d.client.cnpj ? 'Razão social' : 'Nome', d.client.legalName],
     ['Nome fantasia', d.client.tradeName],
-    ['CNPJ', formatCnpj(d.client.cnpj) + (d.client.stateRegistration ? `   IE ${d.client.stateRegistration}` : '')],
+    ['CNPJ', d.client.cnpj ? formatCnpj(d.client.cnpj) + (d.client.stateRegistration ? `   IE ${d.client.stateRegistration}` : '') : null],
     ['Endereço', d.client.address],
     ['Responsável', d.client.responsibleName],
     ['Contato', [d.client.commercialPhone ? formatPhone(d.client.commercialPhone) : null, d.client.commercialEmail].filter(Boolean).join(' • ')],

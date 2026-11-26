@@ -33,6 +33,7 @@ export interface Me {
     canViewCost: boolean;
     canViewClientTotals: boolean;
     canViewFinanceContact: boolean;
+    canQuickRegisterClients?: boolean;
     phone: string | null;
     contactPhone: string | null;
   };

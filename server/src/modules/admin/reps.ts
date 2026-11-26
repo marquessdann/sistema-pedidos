@@ -28,6 +28,7 @@ const repBase = z.object({
   canViewCost: z.boolean().default(false),
   canViewClientTotals: z.boolean().default(true),
   canViewFinanceContact: z.boolean().default(false),
+  canQuickRegisterClients: z.boolean().default(false),
   notes: optText(2000),
 });
 

@@ -105,7 +105,7 @@ export async function buildReport(kind: string, f: Filter): Promise<Report> {
           FROM orders o JOIN clients c ON c.id = o."clientId" JOIN sales_representatives r ON r.id = o."salesRepId"
          WHERE ${orderConds(f, statuses)}
          ORDER BY o."orderDate" DESC, o.number DESC`;
-      const mapped = rows.map((r) => ({ ...r, cnpj: formatCnpj(String(r.cnpj)), status: ORDER_STATUS_LABELS[r.status as OrderStatus] }));
+      const mapped = rows.map((r) => ({ ...r, cnpj: r.cnpj ? formatCnpj(String(r.cnpj)) : "—", status: ORDER_STATUS_LABELS[r.status as OrderStatus] }));
       const title = kind === 'pending' ? 'Pedidos pendentes' : kind === 'cancelled' ? 'Pedidos cancelados e reprovados' : 'Pedidos por período';
       return {
         title,
@@ -161,7 +161,7 @@ export async function buildReport(kind: string, f: Filter): Promise<Report> {
           FROM orders o JOIN clients c ON c.id = o."clientId"
          WHERE ${orderConds(f)}
          GROUP BY c.id ORDER BY total DESC`;
-      const mapped = rows.map((r) => ({ ...r, cnpj: formatCnpj(String(r.cnpj)), city: [r.city, r.state].filter(Boolean).join('/'), orders: num(r.orders), total: num(r.total) }));
+      const mapped = rows.map((r) => ({ ...r, cnpj: r.cnpj ? formatCnpj(String(r.cnpj)) : "—", city: [r.city, r.state].filter(Boolean).join('/'), orders: num(r.orders), total: num(r.total) }));
       return {
         title: 'Vendas por cliente',
         columns: [

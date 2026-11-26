@@ -278,7 +278,7 @@ export default function ClientForm({ seller = false }: { seller?: boolean }) {
               <Field label="Nome fantasia" error={err('tradeName')}>
                 <Input value={f.tradeName} onChange={(e) => set('tradeName', e.target.value)} />
               </Field>
-              <Field label="CNPJ" required error={err('cnpj') ?? (cnpjInvalid ? 'CNPJ inválido. Confira os dígitos.' : undefined)} hint="Aceita o formato numérico e o novo alfanumérico.">
+              <Field label="CNPJ" required={seller} error={err('cnpj') ?? (cnpjInvalid ? 'CNPJ inválido. Confira os dígitos.' : undefined)} hint="Aceita o formato numérico e o novo alfanumérico.">
                 <div className="flex gap-2">
                   <MaskedInput value={f.cnpj} mask={formatCnpj} inputMode="text" onChange={(v) => set('cnpj', v)} placeholder="00.000.000/0000-00" invalid={cnpjInvalid || !!err('cnpj')} />
                   <Button variant="secondary" aria-label="Buscar dados na Receita Federal" title="Buscar dados na Receita Federal" disabled={!isValidCnpj(f.cnpj) || receitaState === 'loading'} onClick={() => void lookupCnpj(true)} icon={receitaState === 'loading' ? <Loader2 className="size-4 animate-spin" /> : <Search className="size-4" />} />

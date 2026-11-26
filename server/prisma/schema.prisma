@@ -179,6 +179,8 @@ model SalesRep {
   canViewClientTotals Boolean   @default(true)
   /// Permissão para ver e-mail financeiro do cliente.
   canViewFinanceContact Boolean @default(false)
+  /// Cadastro rápido de cliente (só nome, telefone e endereço), já liberado para vender — venda porta a porta.
+  canQuickRegisterClients Boolean @default(false)
   notes               String?
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt
@@ -201,8 +203,8 @@ model Client {
   id                String       @id @default(uuid()) @db.Uuid
   legalName         String
   tradeName         String?
-  /// CNPJ normalizado (somente 0-9A-Z, 14 caracteres)
-  cnpj              String       @unique
+  /// CNPJ normalizado (somente 0-9A-Z, 14 caracteres). Vazio no cadastro rápido (venda porta a porta, pessoa física).
+  cnpj              String?      @unique
   stateRegistration String?
   responsibleName   String?
   financeEmail      String?

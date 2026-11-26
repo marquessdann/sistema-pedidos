@@ -232,7 +232,7 @@ export async function resolveOffline(method: string, path: string, query: Record
       .filter(
         (c) =>
           (query.onlyActive !== 'true' || c.status === 'ACTIVE') &&
-          (!q || fold(c.legalName).includes(q) || fold(c.tradeName).includes(q) || fold(c.responsibleName).includes(q) || (digits.length >= 3 && String(c.cnpj).includes(digits))),
+          (!q || fold(c.legalName).includes(q) || fold(c.tradeName).includes(q) || fold(c.responsibleName).includes(q) || (digits.length >= 3 && String(c.cnpj ?? '').includes(digits)) || (String(query.q ?? '').replace(/\D/g, '').length >= 4 && String(c.commercialPhone ?? '').includes(String(query.q).replace(/\D/g, '')))),
       )
       .sort((a, b) => Number(b.status === 'ACTIVE') - Number(a.status === 'ACTIVE') || String(a.legalName).localeCompare(String(b.legalName), 'pt-BR'));
     const items = list.slice((page - 1) * pageSize, page * pageSize);
@@ -316,6 +316,40 @@ async function addSent(s: SentEntry) {
 /** Pedido/orçamento montado sem internet: fica guardado no aparelho até sincronizar. */
 export async function queueDoc(e: Omit<OutboxEntry, 'createdAt' | 'status'>) {
   await putOutbox({ ...e, createdAt: new Date().toISOString(), status: 'pending' });
+}
+
+/** Cadastro rápido sem internet (porta a porta): nome, telefone e endereço; já pode receber pedido. */
+export async function queueQuickClient(body: { name: string; phone: string; address: string }): Promise<{ id: string; offline: true }> {
+  const snap = await loadSnapshot();
+  const id = newKey();
+  await putOutbox({ id, kind: 'client', method: 'POST', path: '/seller/clients/quick', body, label: body.name, createdAt: new Date().toISOString(), status: 'pending' });
+  if (snap) {
+    snap.clients.push({
+      id,
+      legalName: body.name,
+      tradeName: null,
+      cnpj: null,
+      stateRegistration: null,
+      responsibleName: body.name,
+      commercialPhone: body.phone,
+      commercialEmail: null,
+      address: { cep: null, state: null, city: null, district: null, street: body.address, number: null, complement: null },
+      city: null,
+      state: null,
+      notes: 'Cadastro rápido (venda porta a porta)',
+      status: 'ACTIVE',
+      selectable: true,
+      canOrder: true,
+      pendingApproval: false,
+      reviewNote: null,
+      editable: false,
+      offlinePending: true,
+      raw: {},
+    });
+    await kvSet(k('snapshot'), snap);
+  }
+  emit();
+  return { id, offline: true };
 }
 
 /** Cliente cadastrado sem internet: recebe um id provisório e já aparece na lista (só para orçamento). */

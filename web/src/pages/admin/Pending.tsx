@@ -51,7 +51,7 @@ export default function Pending() {
                 <div className="min-w-0">
                   <p className="font-semibold text-navy-900">{c.tradeName ?? c.legalName}</p>
                   {c.tradeName && <p className="text-sm text-muted">{c.legalName}</p>}
-                  <p className="text-sm tabular">CNPJ {formatCnpj(c.cnpj)}</p>
+                  <p className="text-sm tabular">{c.cnpj ? `CNPJ ${formatCnpj(c.cnpj)}` : 'Sem CNPJ'}</p>
                 </div>
                 <ClientStatusBadge status={c.status} />
               </div>

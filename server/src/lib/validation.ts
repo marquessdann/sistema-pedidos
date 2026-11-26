@@ -20,6 +20,15 @@ export const cnpjSchema = z
   .refine((v) => isValidCnpj(v), 'CNPJ inválido. Confira os dígitos.')
   .transform((v) => normalizeCnpj(v));
 
+/** CNPJ opcional (cliente do cadastro rápido, pessoa física): vazio vira null. */
+export const cnpjOpt = z
+  .string()
+  .trim()
+  .nullish()
+  .transform((v) => (v ? v : null))
+  .refine((v) => v === null || isValidCnpj(v), 'CNPJ inválido. Confira os dígitos.')
+  .transform((v) => (v ? normalizeCnpj(v) : null));
+
 export const cpfOpt = z
   .string()
   .trim()

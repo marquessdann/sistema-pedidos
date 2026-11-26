@@ -9,6 +9,7 @@ import { ChangePasswordPage, AccountPage } from './pages/Account';
 const Dashboard = lazy(() => import('./pages/admin/Dashboard'));
 const Clients = lazy(() => import('./pages/admin/Clients'));
 const ClientForm = lazy(() => import('./pages/admin/ClientForm'));
+const SellerNewClient = lazy(() => import('./pages/seller/QuickClient'));
 const Products = lazy(() => import('./pages/admin/Products'));
 const ProductForm = lazy(() => import('./pages/admin/ProductForm'));
 const Brands = lazy(() => import('./pages/admin/Brands'));
@@ -148,7 +149,7 @@ export function App() {
           <Route path="orcamentos" element={<SellerQuotes />} />
           <Route path="orcamentos/:id" element={<SellerQuoteView />} />
           <Route path="catalogo" element={<Catalog />} />
-          <Route path="clientes/novo" element={<ClientForm seller />} />
+          <Route path="clientes/novo" element={<SellerNewClient />} />
           <Route path="clientes/:id/editar" element={<ClientForm seller />} />
         </Route>
         <Route path="*" element={<Home />} />

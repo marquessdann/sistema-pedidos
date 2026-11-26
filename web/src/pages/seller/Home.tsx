@@ -13,8 +13,9 @@ interface ClientCard {
   id: string;
   legalName: string;
   tradeName: string | null;
-  cnpj: string;
+  cnpj: string | null;
   responsibleName: string | null;
+  commercialPhone?: string | null;
   city: string | null;
   state: string | null;
   status: string;
@@ -91,7 +92,7 @@ export default function SellerHome() {
                     </div>
                     <p className="mt-3 font-semibold text-navy-900">{c.tradeName ?? c.legalName}</p>
                     {c.tradeName && <p className="truncate text-xs text-muted">{c.legalName}</p>}
-                    <p className="mt-1 text-sm tabular text-ink">{formatCnpj(c.cnpj)}</p>
+                    <p className="mt-1 text-sm tabular text-ink">{c.cnpj ? formatCnpj(c.cnpj) : formatPhone(c.commercialPhone)}</p>
                     <p className="mt-1 text-xs text-muted">{[c.responsibleName, [c.city, c.state].filter(Boolean).join('/')].filter(Boolean).join(' • ')}</p>
                     {pending && (
                       <p className="mt-2 flex items-center gap-1 text-xs text-amber-700">
@@ -148,7 +149,7 @@ function ClientPanel({ id, onClear }: { id: string; onClear: () => void }) {
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-muted">Cliente selecionado</p>
               <h2 className="text-xl font-semibold text-navy-900">{c.tradeName ?? c.legalName}</h2>
-              <p className="text-sm text-muted">{c.legalName} • CNPJ {formatCnpj(c.cnpj)}</p>
+              <p className="text-sm text-muted">{c.legalName} • {c.cnpj ? `CNPJ ${formatCnpj(c.cnpj)}` : 'Cadastro rápido (sem CNPJ)'}</p>
               <div className="mt-2"><ClientStatusBadge status={c.status} /></div>
             </div>
           </div>

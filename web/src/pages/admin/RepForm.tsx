@@ -22,6 +22,7 @@ const EMPTY = {
   canViewCost: false,
   canViewClientTotals: true,
   canViewFinanceContact: false,
+  canQuickRegisterClients: false,
   notes: '',
 };
 
@@ -56,6 +57,7 @@ export default function RepForm() {
       canViewCost: r.canViewCost,
       canViewClientTotals: r.canViewClientTotals,
       canViewFinanceContact: r.canViewFinanceContact,
+      canQuickRegisterClients: !!r.canQuickRegisterClients,
       notes: r.notes ?? '',
     });
   }, [existing.data]);
@@ -187,6 +189,7 @@ export default function RepForm() {
               <Toggle checked={f.canViewFinanceContact} onChange={(v) => set('canViewFinanceContact', v)} label="Ver contato financeiro do cliente" />
               <Toggle checked={f.canViewAllOrders} onChange={(v) => set('canViewAllOrders', v)} label="Consultar pedidos de outros vendedores" description="Somente leitura. Desligado por padrão." />
               <Toggle checked={f.canViewCost} onChange={(v) => set('canViewCost', v)} label="Ver custo e margem no catálogo" description="Informação confidencial. Nunca aparece no PDF do cliente." />
+              <Toggle checked={f.canQuickRegisterClients} onChange={(v) => set('canQuickRegisterClients', v)} label="Cadastro rápido de cliente (porta a porta)" description="Cadastra só nome, telefone e endereço, sem CNPJ, e já pode vender." />
             </div>
           </Card>
         </div>

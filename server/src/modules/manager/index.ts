@@ -257,7 +257,7 @@ export async function managerRoutes(app: FastifyInstance) {
 
   app.post('/clients', async (req, reply) => {
     const data = managerClient(req);
-    if (await prisma.client.findUnique({ where: { cnpj: data.cnpj }, select: { id: true } })) throw conflict('Este CNPJ já está cadastrado no sistema.', 'DUPLICATE_CNPJ');
+    if (data.cnpj && (await prisma.client.findUnique({ where: { cnpj: data.cnpj }, select: { id: true } }))) throw conflict('Este CNPJ já está cadastrado no sistema.', 'DUPLICATE_CNPJ');
     await validateClient(data);
     const c = await prisma.$transaction(async (tx) => {
       const created = await tx.client.create({ data: { ...data, createdById: req.user!.id, updatedById: req.user!.id } });

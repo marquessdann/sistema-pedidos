@@ -28,6 +28,7 @@ async function mePayload(req: FastifyRequest, csrfToken?: string) {
           canViewCost: rep.canViewCost,
           canViewClientTotals: rep.canViewClientTotals,
           canViewFinanceContact: rep.canViewFinanceContact,
+          canQuickRegisterClients: rep.canQuickRegisterClients,
           phone: rep.phone,
           contactPhone: rep.contactPhone,
         }

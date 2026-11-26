@@ -418,7 +418,7 @@ export default function DocWizard({ mode }: { mode: Mode }) {
             {editId ? `Editar ${docLabel} ${existing.data?.number ?? ''}` : isQuote ? 'Novo orçamento' : 'Novo pedido'}
           </p>
           <h1 className="truncate text-lg font-semibold text-navy-900 sm:text-xl">{c ? c.tradeName ?? c.legalName : 'Carregando cliente…'}</h1>
-          {c && <p className="text-xs text-muted">CNPJ {formatCnpj(c.cnpj)}</p>}
+          {c && <p className="text-xs text-muted">{c.cnpj ? `CNPJ ${formatCnpj(c.cnpj)}` : 'Sem CNPJ'}</p>}
         </div>
         <Button variant="ghost" size="sm" icon={<X className="size-4" />} onClick={cancelAll}>
           Sair
@@ -921,7 +921,7 @@ function StepConfirm({ s, cfg, calc, client, sellerName, isQuote, overLimit, rea
         <Card>
           <CardTitle>{isQuote ? 'Resumo do orçamento' : 'Resumo do pedido'}</CardTitle>
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-            <div className="col-span-2"><dt className="text-xs uppercase tracking-wide text-muted">Cliente</dt><dd className="font-medium">{client?.legalName}</dd><dd className="text-xs text-muted">CNPJ {client && formatCnpj(client.cnpj)}</dd></div>
+            <div className="col-span-2"><dt className="text-xs uppercase tracking-wide text-muted">Cliente</dt><dd className="font-medium">{client?.legalName}</dd><dd className="text-xs text-muted">{client?.cnpj ? `CNPJ ${formatCnpj(client.cnpj)}` : 'Sem CNPJ'}</dd></div>
             <div><dt className="text-xs uppercase tracking-wide text-muted">Vendedor</dt><dd>{sellerName}</dd></div>
             <div><dt className="text-xs uppercase tracking-wide text-muted">Data</dt><dd>{formatDateBR(cfg.today)}</dd></div>
             <div><dt className="text-xs uppercase tracking-wide text-muted">Pagamento</dt><dd>{term ? `${term.name}` : 'A combinar'}</dd></div>

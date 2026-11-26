@@ -176,3 +176,41 @@ describe('Gestor que também vende', () => {
     expect((await m.get('/api/manager/orders')).status).toBe(200);
   });
 });
+
+describe('Cadastro rápido de cliente (porta a porta)', () => {
+  it('só com permissão: nome, telefone e endereço, sem CNPJ, e já vende', async () => {
+    const v = await loginVictor(app);
+    const body = { name: 'Maria da Silva', phone: '(41) 99876-5432', address: 'Rua das Flores, 100 - Boqueirão, Curitiba' };
+    expect((await v.post('/api/seller/clients/quick', body)).status).toBe(403);
+
+    await prisma.salesRep.update({ where: { id: fx.victorRepId }, data: { canQuickRegisterClients: true } });
+    expect((await v.post('/api/seller/clients/quick', { ...body, phone: '' })).status).toBe(400);
+    const r = await v.post('/api/seller/clients/quick', body);
+    expect(r.status).toBe(201);
+    expect(r.body.status).toBe('ACTIVE');
+    // reenvio (sincronização) não duplica
+    const again = await v.post('/api/seller/clients/quick', body);
+    expect(again.body.id).toBe(r.body.id);
+    const c = await prisma.client.findUniqueOrThrow({ where: { id: r.body.id } });
+    expect(c).toMatchObject({ cnpj: null, legalName: 'Maria da Silva', commercialPhone: '41998765432', street: body.address, salesRepId: fx.victorRepId });
+    // um segundo cliente sem CNPJ também pode
+    expect((await v.post('/api/seller/clients/quick', { ...body, name: 'João', phone: '41988887777' })).status).toBe(201);
+
+    const found = await v.get('/api/seller/clients?q=98765');
+    expect(found.body.items.map((x: any) => x.id)).toContain(r.body.id);
+    const o = await v.post('/api/seller/orders', { idempotencyKey: key(), action: 'CONFIRM', clientId: r.body.id, items: [{ productId: fx.p1, quantity: 1 }] });
+    expect(o.status).toBe(201);
+    const gen = await v.post(`/api/documents/orders/${o.body.order.id}`, {});
+    expect(gen.status).toBe(201);
+    const pdf = await v.get(`/api/documents/file/${gen.body.document.id}`);
+    expect(pdf.status).toBe(200);
+    expect(pdf.raw.subarray(0, 4).toString()).toBe('%PDF');
+
+    // administrador edita o cliente sem precisar de CNPJ
+    const a = await loginAdmin(app);
+    const ed = await a.put(`/api/admin/clients/${r.body.id}`, { legalName: 'Maria da Silva', cnpj: '', commercialPhone: '41998765432', street: body.address, status: 'ACTIVE', salesRepId: fx.victorRepId });
+    expect(ed.status).toBe(200);
+    const rep = await a.get('/api/admin/reports/by-client?format=pdf');
+    expect(rep.status).toBe(200);
+  });
+});

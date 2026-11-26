@@ -4,16 +4,22 @@ import { z } from 'zod';
 import { normalizeCnpj, QUOTE_SELLER_SETTABLE } from '@della/shared';
 import { prisma } from '../../db';
 import { actor, requireSeller } from '../../lib/auth';
-import { notFound } from '../../lib/errors';
+import { forbidden, notFound } from '../../lib/errors';
 import { getSettings, today } from '../../lib/settings';
-import { bpsSchema, centsSchema, isoDateOpt, optText, pageArgs, paged, paginationSchema } from '../../lib/validation';
+import { bpsSchema, centsSchema, isoDateOpt, optText, pageArgs, paged, paginationSchema, phoneOpt, reqText, cnpjSchema } from '../../lib/validation';
 import { CLIENT_PENDING_STATUSES, clientScopeForRep, docScopeForRep } from '../commercial/access';
 import { clientSchema } from '../admin/clients';
 import { audit } from '../../lib/audit';
 import { conflict, unprocessable } from '../../lib/errors';
 
 /** Cadastro enviado pelo vendedor: sem status, vendedor ou liberação (definidos pelo servidor). */
-const sellerClientSchema = clientSchema.omit({ status: true, salesRepId: true, availableToAllReps: true });
+const sellerClientSchema = clientSchema.omit({ status: true, salesRepId: true, availableToAllReps: true }).extend({ cnpj: cnpjSchema });
+/** Cadastro rápido (venda porta a porta): só nome, telefone e endereço; sem CNPJ. */
+const quickClientSchema = z.object({
+  name: reqText(160),
+  phone: phoneOpt.refine((v) => v !== null, 'Informe o telefone com DDD.'),
+  address: reqText(300),
+});
 import { listSelectClient, orderFilterSchema, orderOrderBy, orderWhere, quoteFilterSchema, quoteOrderBy, quoteWhere } from '../commercial/filters';
 import { deleteDraft, duplicateOrder, saveSellerOrder } from '../commercial/orderService';
 import { loadRules, priceItems, publicCalc } from '../commercial/pricingService';
@@ -188,6 +194,7 @@ export async function sellerRoutes(app: FastifyInstance) {
                 { tradeName: { contains: q.q, mode: 'insensitive' as const } },
                 { responsibleName: { contains: q.q, mode: 'insensitive' as const } },
                 ...(normalizeCnpj(q.q).length >= 3 ? [{ cnpj: { contains: normalizeCnpj(q.q) } }] : []),
+                ...(q.q.replace(/\D/g, '').length >= 4 ? [{ commercialPhone: { contains: q.q.replace(/\D/g, '') } }] : []),
               ],
             }
           : {},
@@ -197,7 +204,7 @@ export async function sellerRoutes(app: FastifyInstance) {
       prisma.client.findMany({
         where,
         orderBy: { legalName: 'asc' },
-        select: { id: true, legalName: true, tradeName: true, cnpj: true, responsibleName: true, city: true, state: true, status: true },
+        select: { id: true, legalName: true, tradeName: true, cnpj: true, responsibleName: true, commercialPhone: true, city: true, state: true, status: true },
         ...pageArgs(q),
       }),
       prisma.client.count({ where }),
@@ -247,6 +254,39 @@ export async function sellerRoutes(app: FastifyInstance) {
         data: { ...data, status: 'UNDER_REVIEW', salesRepId: req.rep!.id, createdById: req.user!.id, updatedById: req.user!.id },
       });
       await audit(tx, actor(req), 'CLIENT_SUBMITTED', 'client', created.id, { ...data, by: 'vendedor' });
+      return created;
+    });
+    return reply.status(201).send({ id: c.id, status: c.status, legalName: c.legalName });
+  });
+
+  /**
+   * Cadastro rápido (só para quem tem a permissão, ex.: Vinicius no porta a porta): nome, telefone e endereço.
+   * O cliente já fica liberado para pedido. Repetir o envio (sincronização sem internet) devolve o mesmo cliente.
+   */
+  app.post('/clients/quick', async (req, reply) => {
+    const rep = req.rep!;
+    if (!rep.canQuickRegisterClients) throw forbidden('Cadastro rápido não liberado para o seu usuário.');
+    const data = quickClientSchema.parse(req.body);
+    const same = await prisma.client.findFirst({
+      where: { salesRepId: rep.id, cnpj: null, legalName: data.name, commercialPhone: data.phone, deletedAt: null },
+    });
+    if (same) return reply.status(200).send({ id: same.id, status: same.status, legalName: same.legalName });
+    const c = await prisma.$transaction(async (tx) => {
+      const created = await tx.client.create({
+        data: {
+          legalName: data.name,
+          responsibleName: data.name,
+          commercialPhone: data.phone,
+          street: data.address,
+          cnpj: null,
+          status: 'ACTIVE',
+          salesRepId: rep.id,
+          notes: 'Cadastro rápido (venda porta a porta)',
+          createdById: req.user!.id,
+          updatedById: req.user!.id,
+        },
+      });
+      await audit(tx, actor(req), 'CLIENT_QUICK_CREATED', 'client', created.id, { ...data, by: 'vendedor' });
       return created;
     });
     return reply.status(201).send({ id: c.id, status: c.status, legalName: c.legalName });
