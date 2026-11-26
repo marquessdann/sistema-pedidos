@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import QRCode from 'qrcode';
 import { toast } from 'sonner';
-import { Copy, QrCode, Share2 } from 'lucide-react';
+import { ArrowRight, Copy, FileText, Loader2, QrCode, Share2 } from 'lucide-react';
 import { formatBRL, isValidPixPayload } from '@della/shared';
 import { Button, Modal } from './ui';
+import { PdfActions } from './common';
+import { api, errorMessage } from '../lib/api';
 
 /** QR Code do Pix (gerado no próprio aparelho: funciona sem internet). */
 function PixQr({ code }: { code: string }) {
@@ -66,7 +69,62 @@ export function PixPaymentPanel({ payload, cents, label }: { payload: string; ce
   );
 }
 
-export function PixPaymentModal({ open, onClose, payload, cents, label }: { open: boolean; onClose: () => void; payload: string | null | undefined; cents: number; label?: string }) {
+/** Depois do Pix: gera o PDF do pedido (se ainda não existe) e mostra as opções de envio pelo WhatsApp. */
+function OrderStatement({ id, number, clientPhone }: { id: string; number?: string | null; clientPhone?: string | null }) {
+  const qc = useQueryClient();
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const run = async () => {
+    setState('loading');
+    try {
+      const docs = await api<{ documents: unknown[] }>(`/documents/orders/${id}`);
+      if (!docs.documents.length) await api(`/documents/orders/${id}`, { method: 'POST', body: {} });
+      await qc.invalidateQueries({ queryKey: ['docs', 'orders', id] });
+      setState('ready');
+    } catch (e) {
+      toast.error(errorMessage(e));
+      setState('error');
+    }
+  };
+  useEffect(() => {
+    void run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+  if (state === 'loading')
+    return (
+      <div className="flex flex-col items-center gap-3 py-10 text-sm text-muted">
+        <Loader2 className="size-6 animate-spin text-navy-700" /> Gerando o extrato do pedido em PDF…
+      </div>
+    );
+  if (state === 'error')
+    return (
+      <div className="space-y-3 py-6 text-center text-sm text-muted">
+        <p>Não foi possível gerar o PDF agora.</p>
+        <Button onClick={() => void run()}>Tentar novamente</Button>
+      </div>
+    );
+  return (
+    <div className="space-y-3">
+      <p className="text-center text-sm text-muted">Extrato do pedido {number} pronto. Envie ao cliente pelo WhatsApp:</p>
+      <PdfActions kind="orders" id={id} number={number} clientPhone={clientPhone} />
+    </div>
+  );
+}
+
+export interface PixNextOrder {
+  id: string;
+  number?: string | null;
+  clientPhone?: string | null;
+}
+
+/**
+ * Janela do "Pague agora via Pix". Com `order`, tem o botão "Próximo": depois que o cliente leu o QR,
+ * gera o extrato do pedido em PDF para enviar pelo WhatsApp.
+ */
+export function PixPaymentModal({ open, onClose, payload, cents, label, order }: { open: boolean; onClose: () => void; payload: string | null | undefined; cents: number; label?: string; order?: PixNextOrder }) {
+  const [step, setStep] = useState<'pix' | 'pdf'>('pix');
+  useEffect(() => {
+    if (open) setStep('pix');
+  }, [open]);
   if (!payload || !isValidPixPayload(payload)) return null;
   return (
     <Modal
@@ -74,17 +132,34 @@ export function PixPaymentModal({ open, onClose, payload, cents, label }: { open
       onClose={onClose}
       size="sm"
       title={
-        <span className="inline-flex items-center gap-2">
-          <QrCode className="size-5 text-gold-600" /> Pagamento via Pix
-        </span>
+        step === 'pix' ? (
+          <span className="inline-flex items-center gap-2">
+            <QrCode className="size-5 text-gold-600" /> Pagamento via Pix
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-2">
+            <FileText className="size-5 text-gold-600" /> Extrato do pedido
+          </span>
+        )
       }
       footer={
-        <Button variant="secondary" className="w-full" onClick={onClose}>
-          Fechar
-        </Button>
+        step === 'pix' && order ? (
+          <div className="grid w-full grid-cols-2 gap-2">
+            <Button variant="secondary" onClick={onClose}>
+              Fechar
+            </Button>
+            <Button icon={<ArrowRight className="size-4" />} onClick={() => setStep('pdf')}>
+              Próximo
+            </Button>
+          </div>
+        ) : (
+          <Button variant="secondary" className="w-full" onClick={onClose}>
+            {step === 'pdf' ? 'Concluir' : 'Fechar'}
+          </Button>
+        )
       }
     >
-      <PixPaymentPanel payload={payload} cents={cents} label={label} />
+      {step === 'pix' || !order ? <PixPaymentPanel payload={payload} cents={cents} label={label} /> : <OrderStatement id={order.id} number={order.number} clientPhone={order.clientPhone} />}
     </Modal>
   );
 }

@@ -46,7 +46,7 @@ export default function SellerOrderView() {
   const canPix = !!pixPayload && !o.readOnly && !isDraft && !['CANCELLED', 'REJECTED', 'PENDING_APPROVAL'].includes(o.status) && o.totalCents > 0;
   return (
     <>
-      {canPix && <PixPaymentModal open={pixOpen} onClose={() => setPixOpen(false)} payload={pixPayload} cents={o.totalCents} label={`Pedido ${o.number}`} />}
+      {canPix && <PixPaymentModal open={pixOpen} onClose={() => setPixOpen(false)} payload={pixPayload} cents={o.totalCents} label={`Pedido ${o.number}`} order={{ id: o.id, number: o.number, clientPhone: o.client.commercialPhone }} />}
       <PageHeader
         back="/vendedor/pedidos"
         title={<span className="flex flex-wrap items-center gap-3">{o.number ? `Pedido ${o.number}` : 'Rascunho de pedido'} <OrderStatusBadge status={o.status} /> <ApprovalBadge status={o.discountApprovalStatus} /></span>}
