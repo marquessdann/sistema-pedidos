@@ -7,7 +7,7 @@ import { actor, requireSeller } from '../../lib/auth';
 import { forbidden, notFound } from '../../lib/errors';
 import { getSettings, today } from '../../lib/settings';
 import { bpsSchema, centsSchema, isoDateOpt, optText, pageArgs, paged, paginationSchema, phoneOpt, reqText, cnpjSchema, cnpjOpt } from '../../lib/validation';
-import { CLIENT_PENDING_STATUSES, clientScopeForRep, docScopeForRep } from '../commercial/access';
+import { CLIENT_PENDING_STATUSES, clientScopeForRep, discountLimitBps, docScopeForRep } from '../commercial/access';
 import { clientSchema } from '../admin/clients';
 import { audit } from '../../lib/audit';
 import { conflict, unprocessable } from '../../lib/errors';
@@ -116,7 +116,7 @@ async function sellerConfig(req: FastifyRequest) {
     allowSellerFreight: settings.allowSellerFreight,
     stockEnabled: settings.stockEnabled,
     conversionPricePolicy: settings.conversionPricePolicy,
-    maxDiscountBps: req.rep!.maxDiscountBps,
+    maxDiscountBps: discountLimitBps(req.rep!),
     paymentTerms,
     // somente acréscimos cobrados do cliente (regras internas não são expostas)
     surchargeRules: rules.filter((r) => r.kind === 'SURCHARGE'),
@@ -252,7 +252,8 @@ export async function sellerRoutes(app: FastifyInstance) {
     }
     const c = await prisma.$transaction(async (tx) => {
       const created = await tx.client.create({
-        data: { ...data, status: 'UNDER_REVIEW', salesRepId: req.rep!.id, createdById: req.user!.id, updatedById: req.user!.id },
+        // dono (sem aprovações): o cliente já entra liberado para pedido
+        data: { ...data, status: req.rep!.skipApprovals ? 'ACTIVE' : 'UNDER_REVIEW', salesRepId: req.rep!.id, createdById: req.user!.id, updatedById: req.user!.id },
       });
       await audit(tx, actor(req), 'CLIENT_SUBMITTED', 'client', created.id, { ...data, by: 'vendedor' });
       return created;

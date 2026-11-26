@@ -356,7 +356,7 @@ export async function queueQuickClient(body: { name: string; cnpj: string | null
 }
 
 /** Cliente cadastrado sem internet: recebe um id provisório e já aparece na lista (só para orçamento). */
-export async function queueClient(body: any): Promise<{ id: string; offline: true }> {
+export async function queueClient(body: any, opts: { active?: boolean } = {}): Promise<{ id: string; offline: true }> {
   const snap = await loadSnapshot();
   const cnpj = normalizeCnpj(String(body.cnpj ?? ''));
   if (!isValidCnpj(cnpj)) throw new ApiError(422, 'Informe um CNPJ válido.', 'VALIDATION', undefined, [{ path: 'cnpj', message: 'CNPJ inválido. Confira os dígitos.' }]);
@@ -380,10 +380,10 @@ export async function queueClient(body: any): Promise<{ id: string; offline: tru
       city: body.city || null,
       state: body.state || null,
       notes: body.notes || null,
-      status: 'UNDER_REVIEW',
+      status: opts.active ? 'ACTIVE' : 'UNDER_REVIEW',
       selectable: true,
-      canOrder: false,
-      pendingApproval: true,
+      canOrder: !!opts.active,
+      pendingApproval: !opts.active,
       reviewNote: null,
       editable: false,
       offlinePending: true,

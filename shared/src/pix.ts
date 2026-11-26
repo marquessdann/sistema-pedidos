@@ -1,6 +1,6 @@
 /**
  * Pix "copia e cola" (BR Code / EMV). Usado para cobrar o pedido na hora com o QR Code da Della.
- * O código base (sem valor) é o que o banco gerou; aqui só inserimos o valor do pedido e recalculamos o CRC.
+ * O código é o que o banco gerou (sem valor): o cliente lê o QR e digita o valor do pedido.
  */
 
 interface Tlv {
@@ -24,8 +24,6 @@ function parseTlv(s: string): Tlv[] | null {
   return out;
 }
 
-const tlv = (id: string, value: string) => `${id}${String(value.length).padStart(2, '0')}${value}`;
-
 /** CRC16-CCITT (polinômio 0x1021, inicial 0xFFFF), como exige o padrão do Pix. */
 export function pixCrc16(payload: string): string {
   let crc = 0xffff;
@@ -43,16 +41,4 @@ export function isValidPixPayload(payload: string | null | undefined): boolean {
   const items = parseTlv(p);
   if (!items || items.at(-1)?.id !== '63') return false;
   return pixCrc16(p.slice(0, -4)) === p.slice(-4).toUpperCase();
-}
-
-/** Mesmo Pix, agora com o valor (centavos). Sem valor (0 ou inválido), devolve o código original. */
-export function pixWithAmount(payload: string, cents: number): string {
-  const p = payload.trim();
-  const items = parseTlv(p);
-  if (!items || !Number.isFinite(cents) || cents <= 0) return p;
-  const kept = items.filter((x) => x.id !== '54' && x.id !== '63');
-  kept.push({ id: '54', value: (Math.round(cents) / 100).toFixed(2) });
-  kept.sort((a, b) => Number(a.id) - Number(b.id));
-  const body = kept.map((x) => tlv(x.id, x.value)).join('') + '6304';
-  return body + pixCrc16(body);
 }

@@ -32,6 +32,11 @@ export async function assertClientUsable(tx: Tx, rep: SalesRep, clientId: string
   throw new AppError(422, 'Este cliente não está ativo. Fale com o administrador.', 'CLIENT_NOT_ACTIVE');
 }
 
+/** Limite de desconto efetivo: quem não precisa de aprovação (dono) não tem limite. */
+export function discountLimitBps(rep: Pick<SalesRep, 'maxDiscountBps' | 'skipApprovals'>): number {
+  return rep.skipApprovals ? 10_000 : rep.maxDiscountBps;
+}
+
 /** Filtro de pedidos/orçamentos visíveis ao vendedor. */
 export function docScopeForRep(rep: SalesRep): { salesRepId?: string } {
   return rep.canViewAllOrders ? {} : { salesRepId: rep.id };

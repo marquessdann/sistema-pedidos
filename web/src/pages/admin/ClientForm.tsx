@@ -20,7 +20,7 @@ import {
 } from '@della/shared';
 import { ApiError, api, errorMessage, fieldErrors } from '../../lib/api';
 import { queueClient, workingOffline } from '../../lib/offline';
-import { useRole } from '../../lib/auth';
+import { useAuth, useRole } from '../../lib/auth';
 import { useDebounced } from '../../lib/hooks';
 import { Alert, Button, Card, CardTitle, Field, Input, KeyValue, Loading, MaskedInput, Modal, PageHeader, Select, Textarea, Toggle } from '../../components/ui';
 import { ClientStatusBadge } from '../../components/common';
@@ -60,6 +60,9 @@ export default function ClientForm({ seller = false }: { seller?: boolean }) {
   const isNew = !id;
   const nav = useNavigate();
   const { isAdmin, isManager, can } = useRole();
+  const { me } = useAuth();
+  // dono (sem aprovações): o cliente já entra liberado para pedido
+  const noApproval = seller && !!me?.rep?.skipApprovals;
   const base = seller ? '/seller/clients' : '/admin/clients';
   const listPath = seller ? '/vendedor' : '/admin/clientes';
   const qc = useQueryClient();
@@ -125,8 +128,8 @@ export default function ClientForm({ seller = false }: { seller?: boolean }) {
       }
       if (seller && isNew) {
         // vendedor sem internet: o cadastro fica guardado no aparelho e já pode receber orçamento
-        if (workingOffline()) return queueClient(body);
-        return api(base, { body }).catch((e) => (e instanceof ApiError && e.status === 0 ? queueClient(body) : Promise.reject(e)));
+        if (workingOffline()) return queueClient(body, { active: noApproval });
+        return api(base, { body }).catch((e) => (e instanceof ApiError && e.status === 0 ? queueClient(body, { active: noApproval }) : Promise.reject(e)));
       }
       return isNew ? api(base, { body }) : api(`${base}/${id}`, { method: 'PUT', body });
     },
@@ -134,7 +137,11 @@ export default function ClientForm({ seller = false }: { seller?: boolean }) {
       void qc.invalidateQueries();
       if (seller) {
         toast.success(
-          c?.offline
+          noApproval && isNew
+            ? c?.offline
+              ? 'Cliente guardado no celular. Já pode fazer o pedido.'
+              : 'Cliente cadastrado. Já pode fazer o pedido.'
+            : c?.offline
             ? 'Cliente guardado no celular. Já dá para fazer orçamento; o cadastro é enviado sozinho quando a internet voltar.'
             : isNew
               ? 'Cadastro enviado para aprovação. Você já pode fazer orçamentos para este cliente.'
@@ -236,7 +243,9 @@ export default function ClientForm({ seller = false }: { seller?: boolean }) {
         subtitle={
           isNew
             ? seller
-              ? 'O cadastro vai para aprovação. Enquanto isso, você já pode fazer orçamentos para ele.'
+              ? noApproval
+                ? 'O cliente já fica liberado para pedido.'
+                : 'O cadastro vai para aprovação. Enquanto isso, você já pode fazer orçamentos para ele.'
               : 'Cadastre os dados do cliente'
             : <span className="inline-flex items-center gap-2">Status: <ClientStatusBadge status={existing.data?.status} /></span>
         }
@@ -246,7 +255,7 @@ export default function ClientForm({ seller = false }: { seller?: boolean }) {
               Importar texto do WhatsApp
             </Button>
             <Button icon={<Save className="size-4" />} loading={save.isPending} onClick={() => save.mutate()}>
-              {seller ? 'Enviar para aprovação' : 'Salvar cliente'}
+              {seller && !noApproval ? 'Enviar para aprovação' : 'Salvar cliente'}
             </Button>
           </>
         }

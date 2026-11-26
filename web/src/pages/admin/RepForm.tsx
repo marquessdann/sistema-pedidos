@@ -24,6 +24,7 @@ const EMPTY = {
   canViewFinanceContact: false,
   canQuickRegisterClients: false,
   canSellToAllClients: false,
+  skipApprovals: false,
   pixPayload: '',
   notes: '',
 };
@@ -61,6 +62,7 @@ export default function RepForm() {
       canViewFinanceContact: r.canViewFinanceContact,
       canQuickRegisterClients: !!r.canQuickRegisterClients,
       canSellToAllClients: !!r.canSellToAllClients,
+      skipApprovals: !!r.skipApprovals,
       pixPayload: r.pixPayload ?? '',
       notes: r.notes ?? '',
     });
@@ -169,7 +171,7 @@ export default function RepForm() {
           </Card>
           <Card>
             <CardTitle>Pague agora via Pix</CardTitle>
-            <Field label="Pix copia e cola" hint="Se preenchido, ao confirmar o pedido aparece o QR Code do Pix já com o valor do pedido. Deixe vazio para não mostrar.">
+            <Field label="Pix copia e cola" hint="Se preenchido, ao confirmar o pedido aparece este QR Code do Pix (o cliente digita o valor). Deixe vazio para não mostrar.">
               <Textarea rows={3} value={f.pixPayload} onChange={(e) => set('pixPayload', e.target.value)} placeholder="00020126…" className="font-mono text-xs" />
             </Field>
           </Card>
@@ -201,6 +203,7 @@ export default function RepForm() {
               <Toggle checked={f.canViewCost} onChange={(v) => set('canViewCost', v)} label="Ver custo e margem no catálogo" description="Informação confidencial. Nunca aparece no PDF do cliente." />
               <Toggle checked={f.canQuickRegisterClients} onChange={(v) => set('canQuickRegisterClients', v)} label="Cadastro rápido de cliente" description="Só nome, CNPJ (opcional), endereço e contato, sem aprovação: já pode vender." />
               <Toggle checked={f.canSellToAllClients} onChange={(v) => set('canSellToAllClients', v)} label="Vender para toda a carteira de clientes" description="Vê e faz pedidos para todos os clientes, não só os dele." />
+              <Toggle checked={f.skipApprovals} onChange={(v) => set('skipApprovals', v)} label="Sem aprovações (dono)" description="Desconto sem limite e cliente novo já liberado: nada vai para aprovação." />
             </div>
           </Card>
         </div>

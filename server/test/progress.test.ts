@@ -184,6 +184,18 @@ describe('Gestor que também vende', () => {
     const PIX = '00020126470014BR.GOV.BCB.PIX0125contato@dellastore.com.br5204000053039865802BR5925DELLA COMERCIO E DISTRIBU6008CURITIBA62260522669kNEwaJje85WH8Srro37630414C5';
     expect((await a.put(`/api/admin/reps/${repRow.id}`, { ...base, canSellToAllClients: true, pixPayload: PIX })).status).toBe(200);
     expect((await m.get('/api/auth/me')).body.rep.pixPayload).toBe(PIX);
+    // dono sem aprovações: desconto acima do limite confirma direto; cliente completo já entra liberado
+    await prisma.salesRep.update({ where: { userId: u.id }, data: { skipApprovals: true, maxDiscountBps: 500 } });
+    const big = await m.post('/api/seller/orders', { idempotencyKey: key(), action: 'CONFIRM', clientId: mine.id, generalDiscountBps: 3000, items: [{ productId: fx.p1, quantity: 1 }] });
+    expect(big.status).toBe(201);
+    expect(big.body.order.status).toBe('CREATED');
+    expect((await m.get('/api/auth/me')).body.rep.maxDiscountBps).toBe(10000);
+    const cli = await m.post('/api/seller/clients', { legalName: 'Mercado do Dono Ltda', cnpj: '45678912000155', commercialPhone: '41999990000' });
+    expect(cli.status).toBe(201);
+    expect(cli.body.status).toBe('ACTIVE');
+    // Victor continua com limite e aprovação
+    const vic = await loginVictor(app);
+    expect((await vic.post('/api/seller/orders', { idempotencyKey: key(), action: 'CONFIRM', clientId: mine.id, generalDiscountBps: 3000, items: [{ productId: fx.p1, quantity: 1 }] })).status).not.toBe(201);
     // continua com o painel de gestor
     expect((await m.get('/api/manager/orders')).status).toBe(200);
   });

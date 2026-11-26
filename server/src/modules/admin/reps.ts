@@ -31,6 +31,7 @@ const repBase = z.object({
   canViewFinanceContact: z.boolean().default(false),
   canQuickRegisterClients: z.boolean().default(false),
   canSellToAllClients: z.boolean().default(false),
+  skipApprovals: z.boolean().default(false),
   pixPayload: z
     .string()
     .trim()

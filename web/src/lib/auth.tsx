@@ -36,6 +36,7 @@ export interface Me {
     canQuickRegisterClients?: boolean;
     canSellToAllClients?: boolean;
     pixPayload?: string | null;
+    skipApprovals?: boolean;
     phone: string | null;
     contactPhone: string | null;
   };

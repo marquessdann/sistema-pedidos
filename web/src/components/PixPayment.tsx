@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import { toast } from 'sonner';
 import { Copy, QrCode, Share2 } from 'lucide-react';
-import { formatBRL, isValidPixPayload, pixWithAmount } from '@della/shared';
+import { formatBRL, isValidPixPayload } from '@della/shared';
 import { Button, Modal } from './ui';
 
 /** QR Code do Pix (gerado no próprio aparelho: funciona sem internet). */
@@ -20,9 +20,9 @@ function PixQr({ code }: { code: string }) {
   return src ? <img src={src} alt="QR Code Pix" className="mx-auto aspect-square w-full max-w-64 rounded-lg" /> : <div className="mx-auto aspect-square w-full max-w-64 animate-pulse rounded-lg bg-slate-100" />;
 }
 
-/** "Pague agora via Pix": QR com o valor do pedido + Pix copia e cola. */
+/** "Pague agora via Pix": o QR Code da Della (sem valor — o cliente digita o valor do pedido) + Pix copia e cola. */
 export function PixPaymentPanel({ payload, cents, label }: { payload: string; cents: number; label?: string }) {
-  const code = useMemo(() => pixWithAmount(payload, cents), [payload, cents]);
+  const code = useMemo(() => payload.trim(), [payload]);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(code);
@@ -44,13 +44,14 @@ export function PixPaymentPanel({ payload, cents, label }: { payload: string; ce
     <div className="space-y-4 text-center">
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold-600">Pague agora via Pix</p>
-        <p className="mt-1 text-3xl font-semibold tabular text-navy-900">{formatBRL(cents)}</p>
+        <p className="mt-1 text-xs text-muted">Valor a pagar</p>
+        <p className="text-3xl font-semibold tabular text-navy-900">{formatBRL(cents)}</p>
         {label && <p className="text-sm text-muted">{label}</p>}
       </div>
       <div className="rounded-xl border border-line bg-white p-3 shadow-sm">
         <PixQr code={code} />
         <p className="mt-2 text-sm font-semibold text-navy-900">DELLA COMÉRCIO E DISTRIBUIDORA</p>
-        <p className="text-xs text-muted">O cliente abre o app do banco, escolhe Pix e lê o QR Code. O valor já vem preenchido.</p>
+        <p className="text-xs text-muted">O cliente lê o QR Code no app do banco e digita o valor de <strong className="text-navy-900">{formatBRL(cents)}</strong>.</p>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         <Button icon={<Copy className="size-4" />} onClick={() => void copy()}>

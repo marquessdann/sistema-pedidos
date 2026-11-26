@@ -1,4 +1,5 @@
 import type { CompanySettings, Product, SalesRep } from '@prisma/client';
+import { discountLimitBps } from './access';
 import { calculate, checkDiscountLimit, type CalcResult, type DiscountCheck, type PricingRule } from '@della/shared';
 import type { Tx } from '../../db';
 import { unprocessable } from '../../lib/errors';
@@ -19,7 +20,7 @@ export interface PriceOptions {
   items: LineInput[];
   generalDiscountBps: number;
   freightCents: number;
-  rep: Pick<SalesRep, 'maxDiscountBps'>;
+  rep: Pick<SalesRep, 'maxDiscountBps' | 'skipApprovals'>;
   settings: CompanySettings;
   /** Preços por unidade de venda a manter (ex.: preços aprovados no orçamento). Chave: lineKey(productId, saleUnit). */
   priceOverrides?: Map<string, number>;
@@ -154,7 +155,7 @@ export async function priceItems(tx: Tx, opts: PriceOptions): Promise<Priced> {
     freightCents: opts.freightCents,
     rules,
   });
-  const check = checkDiscountLimit(calc, opts.rep.maxDiscountBps);
+  const check = checkDiscountLimit(calc, discountLimitBps(opts.rep));
 
   const lines: PricedLine[] = calc.lines.map((l, idx) => {
     const p = products.get(l.productId)!;

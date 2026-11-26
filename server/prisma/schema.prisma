@@ -185,6 +185,8 @@ model SalesRep {
   canSellToAllClients     Boolean @default(false)
   /// Pix "copia e cola" mostrado ao confirmar o pedido ("Pague agora via Pix"); vazio = não mostra.
   pixPayload              String?
+  /// Dono (ex.: Vinicius): nada passa por aprovação — desconto sem limite e cliente novo já liberado.
+  skipApprovals           Boolean @default(false)
   notes               String?
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt

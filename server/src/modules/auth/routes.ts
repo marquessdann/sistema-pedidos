@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { discountLimitBps } from '../commercial/access';
 import { z } from 'zod';
 import { prisma } from '../../db';
 import { audit } from '../../lib/audit';
@@ -23,7 +24,8 @@ async function mePayload(req: FastifyRequest, csrfToken?: string) {
           id: rep.id,
           fullName: rep.fullName,
           title: rep.title,
-          maxDiscountBps: rep.maxDiscountBps,
+          maxDiscountBps: discountLimitBps(rep),
+          skipApprovals: rep.skipApprovals,
           canViewAllOrders: rep.canViewAllOrders,
           canViewCost: rep.canViewCost,
           canViewClientTotals: rep.canViewClientTotals,
