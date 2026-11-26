@@ -2,8 +2,9 @@ import type { Prisma, SalesRep } from '@prisma/client';
 import type { Tx } from '../../db';
 import { AppError, notFound } from '../../lib/errors';
 
-/** Filtro de clientes que o vendedor pode enxergar (responsável ou liberado para todos). */
+/** Filtro de clientes que o vendedor pode enxergar (responsável ou liberado para todos; com permissão, a carteira inteira). */
 export function clientScopeForRep(rep: SalesRep): Prisma.ClientWhereInput {
+  if (rep.canSellToAllClients) return { deletedAt: null };
   return { deletedAt: null, OR: [{ salesRepId: rep.id }, { availableToAllReps: true }] };
 }
 

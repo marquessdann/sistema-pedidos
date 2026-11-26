@@ -181,6 +181,8 @@ model SalesRep {
   canViewFinanceContact Boolean @default(false)
   /// Cadastro rápido de cliente (só nome, telefone e endereço), já liberado para vender — venda porta a porta.
   canQuickRegisterClients Boolean @default(false)
+  /// Vende para toda a carteira de clientes (não só os seus) — ex.: Vinicius, dono.
+  canSellToAllClients     Boolean @default(false)
   notes               String?
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt

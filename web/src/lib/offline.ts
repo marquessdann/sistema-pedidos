@@ -318,9 +318,12 @@ export async function queueDoc(e: Omit<OutboxEntry, 'createdAt' | 'status'>) {
   await putOutbox({ ...e, createdAt: new Date().toISOString(), status: 'pending' });
 }
 
-/** Cadastro rápido sem internet (porta a porta): nome, telefone e endereço; já pode receber pedido. */
-export async function queueQuickClient(body: { name: string; phone: string; address: string }): Promise<{ id: string; offline: true }> {
+/** Cadastro rápido sem internet: nome, CNPJ (opcional), endereço e contato; já pode receber pedido. */
+export async function queueQuickClient(body: { name: string; cnpj: string | null; phone: string; address: string }): Promise<{ id: string; offline: true }> {
   const snap = await loadSnapshot();
+  if (body.cnpj && snap?.clients.some((c) => c.cnpj === body.cnpj)) {
+    throw new ApiError(409, 'Este CNPJ já está na lista de clientes. Procure o cliente pelo nome.', 'DUPLICATE_CNPJ');
+  }
   const id = newKey();
   await putOutbox({ id, kind: 'client', method: 'POST', path: '/seller/clients/quick', body, label: body.name, createdAt: new Date().toISOString(), status: 'pending' });
   if (snap) {
@@ -328,7 +331,7 @@ export async function queueQuickClient(body: { name: string; phone: string; addr
       id,
       legalName: body.name,
       tradeName: null,
-      cnpj: null,
+      cnpj: body.cnpj,
       stateRegistration: null,
       responsibleName: body.name,
       commercialPhone: body.phone,
@@ -336,7 +339,7 @@ export async function queueQuickClient(body: { name: string; phone: string; addr
       address: { cep: null, state: null, city: null, district: null, street: body.address, number: null, complement: null },
       city: null,
       state: null,
-      notes: 'Cadastro rápido (venda porta a porta)',
+      notes: 'Cadastro rápido',
       status: 'ACTIVE',
       selectable: true,
       canOrder: true,

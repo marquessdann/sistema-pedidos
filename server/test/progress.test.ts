@@ -164,8 +164,12 @@ describe('Gestor que também vende', () => {
     expect((await m.login('vinicius', '123456')).status).toBe(200);
     expect((await m.get('/api/seller/catalog')).status).toBe(403);
 
-    const rep = await prisma.salesRep.create({ data: { userId: u.id, fullName: 'Vinicius', maxDiscountBps: victorRep.maxDiscountBps } });
-    const mine = await prisma.client.update({ where: { id: fx.clientVictor }, data: { salesRepId: rep.id } });
+    await prisma.salesRep.create({ data: { userId: u.id, fullName: 'Vinicius', maxDiscountBps: victorRep.maxDiscountBps } });
+    // sem a permissão de carteira toda, não vê o cliente do Victor
+    expect((await m.get(`/api/seller/clients/${fx.clientVictor}`)).status).toBe(404);
+    await prisma.salesRep.update({ where: { userId: u.id }, data: { canSellToAllClients: true } });
+    const mine = { id: fx.clientVictor };
+    expect((await m.get('/api/seller/clients')).body.items.map((x: any) => x.id)).toContain(fx.clientVictor);
     const me = await m.get('/api/auth/me');
     expect(me.body.rep.fullName).toBe('Vinicius');
     expect((await m.get('/api/seller/catalog')).status).toBe(200);
@@ -193,6 +197,12 @@ describe('Cadastro rápido de cliente (porta a porta)', () => {
     expect(again.body.id).toBe(r.body.id);
     const c = await prisma.client.findUniqueOrThrow({ where: { id: r.body.id } });
     expect(c).toMatchObject({ cnpj: null, legalName: 'Maria da Silva', commercialPhone: '41998765432', street: body.address, salesRepId: fx.victorRepId });
+    // com CNPJ (opcional): válido entra; repetido é recusado
+    const comCnpj = await v.post('/api/seller/clients/quick', { ...body, name: 'Loja do Zé', cnpj: '45678912000155' });
+    expect(comCnpj.status).toBe(201);
+    expect((await prisma.client.findUniqueOrThrow({ where: { id: comCnpj.body.id } })).cnpj).toBe('45678912000155');
+    expect((await v.post('/api/seller/clients/quick', { ...body, name: 'Outra', cnpj: '45678912000155' })).status).toBe(409);
+    expect((await v.post('/api/seller/clients/quick', { ...body, name: 'Outra', cnpj: '11222333000100' })).status).toBe(400);
     // um segundo cliente sem CNPJ também pode
     expect((await v.post('/api/seller/clients/quick', { ...body, name: 'João', phone: '41988887777' })).status).toBe(201);
 

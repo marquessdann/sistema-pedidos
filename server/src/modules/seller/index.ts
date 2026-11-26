@@ -6,7 +6,7 @@ import { prisma } from '../../db';
 import { actor, requireSeller } from '../../lib/auth';
 import { forbidden, notFound } from '../../lib/errors';
 import { getSettings, today } from '../../lib/settings';
-import { bpsSchema, centsSchema, isoDateOpt, optText, pageArgs, paged, paginationSchema, phoneOpt, reqText, cnpjSchema } from '../../lib/validation';
+import { bpsSchema, centsSchema, isoDateOpt, optText, pageArgs, paged, paginationSchema, phoneOpt, reqText, cnpjSchema, cnpjOpt } from '../../lib/validation';
 import { CLIENT_PENDING_STATUSES, clientScopeForRep, docScopeForRep } from '../commercial/access';
 import { clientSchema } from '../admin/clients';
 import { audit } from '../../lib/audit';
@@ -14,9 +14,10 @@ import { conflict, unprocessable } from '../../lib/errors';
 
 /** Cadastro enviado pelo vendedor: sem status, vendedor ou liberação (definidos pelo servidor). */
 const sellerClientSchema = clientSchema.omit({ status: true, salesRepId: true, availableToAllReps: true }).extend({ cnpj: cnpjSchema });
-/** Cadastro rápido (venda porta a porta): só nome, telefone e endereço; sem CNPJ. */
+/** Cadastro rápido (ex.: Vinicius): nome, CNPJ (opcional), endereço e contato. */
 const quickClientSchema = z.object({
   name: reqText(160),
+  cnpj: cnpjOpt,
   phone: phoneOpt.refine((v) => v !== null, 'Informe o telefone com DDD.'),
   address: reqText(300),
 });
@@ -268,9 +269,13 @@ export async function sellerRoutes(app: FastifyInstance) {
     if (!rep.canQuickRegisterClients) throw forbidden('Cadastro rápido não liberado para o seu usuário.');
     const data = quickClientSchema.parse(req.body);
     const same = await prisma.client.findFirst({
-      where: { salesRepId: rep.id, cnpj: null, legalName: data.name, commercialPhone: data.phone, deletedAt: null },
+      where: { salesRepId: rep.id, cnpj: data.cnpj, legalName: data.name, commercialPhone: data.phone, deletedAt: null },
     });
     if (same) return reply.status(200).send({ id: same.id, status: same.status, legalName: same.legalName });
+    if (data.cnpj) {
+      const dup = await prisma.client.findUnique({ where: { cnpj: data.cnpj }, select: { legalName: true } });
+      if (dup) throw conflict(`Este CNPJ já está cadastrado: ${dup.legalName}. Procure o cliente na lista.`, 'DUPLICATE_CNPJ');
+    }
     const c = await prisma.$transaction(async (tx) => {
       const created = await tx.client.create({
         data: {
@@ -278,10 +283,10 @@ export async function sellerRoutes(app: FastifyInstance) {
           responsibleName: data.name,
           commercialPhone: data.phone,
           street: data.address,
-          cnpj: null,
+          cnpj: data.cnpj,
           status: 'ACTIVE',
           salesRepId: rep.id,
-          notes: 'Cadastro rápido (venda porta a porta)',
+          notes: 'Cadastro rápido',
           createdById: req.user!.id,
           updatedById: req.user!.id,
         },
